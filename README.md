@@ -6,9 +6,9 @@ Turning a spare desktop into a dedicated network-attached storage (NAS) and self
 
 I took an ageing desktop PC that was sitting unused and rebuilt it into a dedicated home server. Rather than buying an off-the-shelf NAS, I went the DIY route to learn the underlying infrastructure — storage architecture, Linux administration, containerisation, networking, and security — from the ground up.
 
-The result is a low-cost, self-hosted server that replaces several paid cloud subscriptions and doubles as a practical lab environment for IT and cybersecurity skill-building.
+The result is a low-cost, self-hosted server designed to replace paid cloud subscriptions, which doubles as a practical lab environment for IT and cybersecurity skill-building.
 
-**Status:** live and in daily use. ✅ Array healthy: 7 drives active (1 parity + 6 data), all passing SMART. ✅ All eight services are running in production. ⚪ The Disk 2 slot is empty after a drive failure and is waiting for a replacement. The paid cloud photo subscription the server was built to replace has been cancelled. The latest recovery is written up in [Incidents](#-incidents).
+**Status (28 December 2026):** live. ✅ 7 drives active (1 parity + 6 data) with clean SMART results. ✅ Nine containers running, and they start by themselves after a reboot. 🟡 The last parity check corrected 715 errors, so a RAM test and a clean verification check come before the photo library goes on. ⚪ The Disk 2 slot is still empty, with a spare drive ready. Recoveries are written up in [Incidents](#-incidents).
 
 ## 🎯 Why I built it
 
@@ -23,9 +23,9 @@ The result is a low-cost, self-hosted server that replaces several paid cloud su
 | Case | BitFenix mid-tower (repurposed) |
 | Motherboard | Gigabyte GA-B85-HD3-A (LGA1150, Intel B85) |
 | CPU | Intel Core i5-4460 (4C/4T, Haswell) — HD 4600 iGPU w/ QuickSync |
-| RAM | 8 GB DDR3 (upgrade to 32 GB planned) |
+| RAM | 20 GB DDR3, mixed sticks (upgraded from 8 GB, memory test pending; 32 GB matched kit planned) |
 | Storage controller | ASM1166 6-port PCIe SATA card (non-RAID / AHCI HBA) |
-| Drives | 7 × 1 TB 2.5" SATA HDD active — 1 parity + 6 data. Disk 2 slot empty after a drive failure, replacement pending (expandable — 6 onboard + 6 card ports) |
+| Drives | 7 × 1 TB 2.5" SATA HDD active — 1 parity + 6 data. Disk 2 slot empty after a drive failure, two spares fitted but unassigned (expandable — 6 onboard + 6 card ports) |
 | Boot | USB flash drive (Unraid boots from USB by design) |
 | Cache | 2.5" SATA SSD for app/container data (planned) |
 | PSU | 525 W |
@@ -35,10 +35,10 @@ The result is a low-cost, self-hosted server that replaces several paid cloud su
 
 ## 🗄️ Storage architecture
 
-- **Array:** 7 active drives — 1 dedicated parity disk + 6 data disks, ~6 TB usable. The Disk 2 slot is empty after a controller/firmware failure; parity was resynced without it, so the array is fully protected while the replacement is pending. A single drive failure can be rebuilt without data loss.
+- **Array:** 7 active drives — 1 dedicated parity disk + 6 data disks, ~6 TB usable. The Disk 2 slot is empty after a controller/firmware failure; parity was resynced without it. Parity is designed to rebuild any single failed drive, and it's being re-verified after [715 errors were corrected in December](docs/incidents/2026-12-28-maintenance-mode-and-parity.md).
 - **Expanded live:** the array grew from 4 drives to 8 while in service. Each expansion meant stopping the array, assigning the new disk, and letting parity rebuild — routine on paper, and a genuinely useful thing to have done under real conditions.
-- **Cache pool (planned):** SSD tier for Docker app data and active writes, keeping the spinning disks quiet and apps responsive. Currently the highest-priority upgrade — container data living on the array is the main performance bottleneck.
-- **Filesystem migration (in progress, high priority):** two disks carried over as NTFS from a previous life and are being migrated to XFS to bring the array to a consistent filesystem. Docker system storage and appdata currently sit on one of them. An unclean shutdown on that NTFS disk caused the [September 2026 Immich outage](docs/incidents/2026-09-25-disk-failure-recovery.md), so moving them off NTFS comes first.
+- **Cache pool (planned):** SSD tier for Docker app data and active writes, keeping the spinning disks quiet and apps responsive. Container data living on the array is the main performance bottleneck.
+- **Filesystem migration (part done):** two disks carried over as NTFS from a previous life. Docker storage, appdata and photos [moved off NTFS onto XFS in December](docs/incidents/2026-12-15-docker-moved-to-xfs.md), after unclean shutdowns broke Immich's database twice. Converting the two NTFS disks themselves is the remaining step.
 - **Dual parity (planned):** a second parity disk, now that the licence allows unlimited devices.
 
 ```
@@ -59,28 +59,28 @@ Deployed as Docker containers via Unraid's Community Applications:
 
 | Service | Purpose | Replaces | Status |
 |---|---|---|---|
-| Pi-hole | Network-wide ad & tracker blocking (DNS) | — | ✅ Live |
-| Immich | Photo & video backup with AI search | Google Photos / iCloud | ✅ Live |
-| Jellyfin | Media streaming (hardware transcoding via QuickSync) | Plex / streaming subs | ✅ Live |
-| Tailscale | Secure remote access (zero-trust VPN) | Exposed ports | ✅ Live |
+| Pi-hole | Ad & tracker blocking (DNS), with Quad9 upstream and DNSSEC | — | ✅ Live, rolling out to devices |
+| Immich | Photo & video backup with AI search | Google Photos / iCloud | ✅ Live, photo upload pending |
+| Jellyfin | Media streaming (hardware transcoding via QuickSync) | Plex / streaming subs | ⚙️ Running, libraries to add |
+| Tailscale | Secure remote access (zero-trust VPN) | Exposed ports | ⏸️ To be reinstalled |
 | Nginx Proxy Manager | Reverse proxy + TLS for internal services | — | ✅ Live |
-| Grafana | Metrics dashboards for system and services | — | ✅ Live |
-| Prometheus | Metrics collection feeding Grafana | — | ✅ Live |
-| Uptime Kuma | Uptime monitoring and alerting | — | ✅ Live |
+| Grafana | Metrics dashboards for system and services | — | ⚙️ Running, needs Prometheus back |
+| Prometheus | Metrics collection feeding Grafana | — | ⏸️ To be reinstalled |
+| Uptime Kuma | Uptime monitoring and alerting | — | ⚙️ Running, monitors to add |
 | Vaultwarden | Self-hosted password manager | 1Password / paid Bitwarden | ⏳ Planned |
 | Nextcloud | File sync, calendar, contacts | Dropbox / Google Drive | ⏳ Planned |
 | Home Assistant | Home automation | — | ⏳ Planned |
 
 ## 💰 Cost impact
 
-The paid cloud photo storage subscription has been cancelled — Immich now handles automatic phone photo backup, album management, and search on hardware I already own. That was the first measurable return on the build, and the one that justified the rest of it.
+Immich is deployed to take over from paid cloud photo storage, using hardware I already own. The photo library hasn't moved across yet: the RAM and parity checks have to pass first, and the cloud copy stays until the NAS copy is verified and backed up.
 
 ## 🧠 Skills demonstrated
 
 - **Linux server administration** — Unraid (Slackware-based), CLI, services, boot process
 - **Storage & data protection** — parity/redundancy concepts, live array expansion, degraded-array recovery, SMART monitoring
 - **Hardware & troubleshooting** — PCIe/SATA expansion, controller selection, drive diagnostics, power/thermal planning
-- **Containerisation** — Docker deployment and management across eight production services (11 containers), volume and persistent-data management, log-driven debugging
+- **Containerisation** — Docker deployment and management across a nine-container stack, volume and persistent-data management, log-driven debugging
 - **Container networking** — bridge vs macvlan networking modes and when each is appropriate; diagnosing port conflicts and IP allocation
 - **Networking** — DHCP, DNS, static reservations, reverse proxy + TLS termination, mesh VPN, VLAN segmentation (planned)
 - **Monitoring & observability** — metrics dashboards and uptime alerting across the stack
@@ -101,13 +101,29 @@ Real problems hit and solved. This is the part of the project I've learned the m
 
 **Immich's database wouldn't start after an unclean shutdown.** Postgres failed with `Permission denied` on its config file. The error path pointed inside the container rather than at the data directory, so I backed up the database first and then traced the fault to the container's writable layer on an NTFS disk. Recreating the container from its template fixed it, and neither the image nor the database needed repairing. [Full write-up →](docs/incidents/2026-09-25-disk-failure-recovery.md)
 
+**Containers couldn't reach a healthy database.** After Docker's storage moved to a new disk, immich-server failed even though Postgres was fine. `ip route` showed two bridges on the same subnet: an old Docker network had left its interface behind and was swallowing the traffic. Removing the stale bridge fixed it. [Full write-up →](docs/incidents/2026-12-15-docker-moved-to-xfs.md)
+
+**Docker failed to start after a reboot.** The array was in Maintenance Mode, so no disks were mounted. Restarting the array normally brought all nine containers back. [Full write-up →](docs/incidents/2026-12-28-maintenance-mode-and-parity.md)
+
+**Pi-hole looked dead from the NAS itself.** `nslookup` returned "host unreachable" on the server but worked from a PC. By default, a macvlan container and its own host can't talk to each other, so DNS tests have to come from another device, and the NAS shouldn't use its own Pi-hole for DNS.
+
+**Locked out of Immich.** Listing the accounts with `immich-admin` showed the login email had been saved with a typo. Check the username before assuming the password is wrong.
+
 ## 🚨 Incidents
 
 Formal write-ups of outages and recoveries, covering timeline, diagnosis, root cause, fix and follow-up actions.
 
 | Date | Incident | Impact | Status |
 |---|---|---|---|
+| 2026-12-28 | [Docker down after a reboot, and 715 parity errors](docs/incidents/2026-12-28-maintenance-mode-and-parity.md) | All containers offline overnight. No known data loss | 🟡 Service restored. Parity verification open |
+| 2026-12-15 | [Immich database failure and Docker move to XFS](docs/incidents/2026-12-15-docker-moved-to-xfs.md) | Immich unavailable. No data lost | ✅ Resolved |
 | 2026-09-25 | [Disk 2 failure and Immich database recovery](docs/incidents/2026-09-25-disk-failure-recovery.md) | Immich unavailable. No data lost | ✅ Resolved. Disk 2 replacement pending |
+
+## 🔧 Builds
+
+| Build | What it is | Status |
+|---|---|---|
+| [Network switch inside the case](docs/builds/network-switch-mount.md) | Managed switch mounted in a spare 5.25" bay, with the fit checked in a 3D model first | 🟡 Designed, not installed |
 
 ## 🗺️ Roadmap
 
@@ -120,33 +136,57 @@ Formal write-ups of outages and recoveries, covering timeline, diagnosis, root c
 - [x] Array expanded from 4 to 8 drives with parity rebuild
 - [x] Upgraded to Unraid Unleashed licence (unlimited devices)
 - [x] Pi-hole deployed — network-wide DNS ad blocking
-- [x] Immich deployed — cloud photo subscription cancelled
+- [x] Immich deployed
 - [x] Jellyfin deployed with QuickSync hardware transcoding
-- [x] Tailscale deployed for secure remote access
 - [x] Nginx Proxy Manager deployed — reverse proxy + TLS
-- [x] Grafana dashboards live
-- [x] Uptime Kuma monitoring live
-- [x] Prometheus alongside Grafana for metrics collection
+- [x] Grafana deployed
+- [x] Uptime Kuma deployed
 - [x] Diagnose and remove failed Disk 2
 - [x] Recover Immich database after unclean shutdown
+- [x] RAM upgraded from 8 GB to 20 GB
+- [x] Docker storage, appdata and photos moved from NTFS to XFS
+- [x] Upgraded to Unraid 7.4.1
+- [x] Pi-hole switched to Quad9 with DNSSEC, blocking tested from a client
+- [x] All containers confirmed to start by themselves after a reboot
 
-**In progress / planned**
+**Next up, in order**
 
-- [ ] Migrate appdata and system shares off NTFS Disk 1 onto XFS, then convert Disks 1 and 3 to XFS — high priority
+- [ ] Memtest86+ overnight on the new RAM
+- [ ] Non-correcting parity check with 0 errors
+- [ ] Off-server backup of photos and appdata
+- [ ] Upload the photo library to Immich, sorted by person, device, year and month
+- [ ] Fixed address for the NAS on the router
+
+**Planned**
+
 - [ ] Scheduled Immich database backup script — high priority
-- [ ] SSD cache pool for containers — top priority
-- [ ] Unplug the failed drive and install the replacement 1 TB Disk 2
+- [ ] Convert Disks 1 and 3 from NTFS to XFS
+- [ ] SSD cache pool for containers
+- [ ] Assign a spare 1 TB drive as the new Disk 2
+- [ ] Install the managed switch in the case
 - [ ] Add a 4 TB drive — Unraid parity must be at least as large as the biggest data disk, so the 4 TB drive goes in as the new parity disk first, with the old 1 TB parity reused as a data disk
 - [ ] SMART monitoring script, including load-cycle count tracking
-- [ ] RAM upgrade 8 GB → 32 GB
+- [ ] RAM upgrade 20 GB → 32 GB matched kit
 - [ ] Second parity disk for dual-parity redundancy
 - [ ] Roll out Pi-hole as DNS across every device on the network
-- [ ] Remote Immich access via Tailscale
+- [ ] Reinstall Tailscale, then use it for remote Immich access
+- [ ] Reinstall Prometheus and connect it to Grafana
 - [ ] Deploy Vaultwarden and Nextcloud
 - [ ] Home Assistant for home automation
 - [ ] UPS for clean shutdown on power loss
 - [ ] VLAN network segmentation
 - [ ] Security lab: isolated VMs (Kali + intentionally vulnerable targets) for hands-on pentesting practice
+
+**Ideas to explore**
+
+- [ ] **Scrutiny** — SMART history and alerts for every drive in one dashboard
+- [ ] **ntfy** — phone notifications for failed containers, parity results and disk warnings
+- [ ] **Unbound** — a self-hosted recursive DNS resolver behind Pi-hole
+- [ ] **Second Pi-hole** on separate hardware, so DNS survives a NAS reboot
+- [ ] **Wazuh or Splunk** — home SIEM fed by Pi-hole and proxy logs
+- [ ] **Active Directory lab** — domain controller and Windows clients (after 32 GB RAM and an SSD cache)
+- [ ] **OPNsense** — firewall and routing between VLANs
+- [ ] **Paperless-ngx** — searchable document archive
 
 ## 📝 Lessons learned
 
@@ -154,6 +194,7 @@ Formal write-ups of outages and recoveries, covering timeline, diagnosis, root c
 - **Plan around the platform's limits** — SATA port count, RAM ceiling, and licensing device caps all shaped the design.
 - **Drive choice matters more than drive count** — the 2.5" drives in this build are SMR, which rewrite entire shingled zones on every write. They're cheap and plentiful, but they make parity rebuilds slow and raise the odds of a drive timing out mid-rebuild. Future expansion will use CMR.
 - **Redundancy is not backup** — parity survives a disk failure. It doesn't survive a mistake, a fire, or a delete. Knowing the difference is the point.
+- **"Parity is valid" isn't proof** — it only means no disk is disabled. A check that finds 0 errors is the proof.
 - **Security first, exposure last** — remote access belongs behind a VPN, never a forwarded port.
 - **The GUI is a convenience, not the source of truth** — every hard problem in this build was solved on the command line.
 - **Keep container storage on a Linux-native filesystem** — NTFS under Linux handles unclean shutdowns badly, and one crash became a database outage.
